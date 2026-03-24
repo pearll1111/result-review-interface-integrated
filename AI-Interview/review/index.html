@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Result Review Interface — Pearl Mahajan</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0e1a; --surface: #111827; --surface2: #1a2235; --border: #1e2d45;
+      --accent: #00d4ff; --accent2: #7c3aed; --green: #00e5a0; --red: #ff4757;
+      --yellow: #ffd32a; --text: #e2e8f0; --muted: #64748b;
+      --card-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Space Grotesk', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh;
+      background-image: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0,212,255,0.07) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(124,58,237,0.06) 0%, transparent 60%); }
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* LOADING */
+    #loadingScreen { min-height:100vh; display:none; align-items:center; justify-content:center; flex-direction:column; gap:24px; }
+    #loadingScreen.active { display:flex; }
+    .loader-ring { width:64px; height:64px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-text { font-family:'JetBrains Mono',monospace; color:var(--accent); font-size:0.9rem; letter-spacing:2px; text-transform:uppercase; animation:pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:0.5;} 50%{opacity:1;} }
+    .loader-sub { color:var(--muted); font-size:0.82rem; }
+
+    /* LOOKUP */
+    #lookupScreen { min-height:100vh; display:none; align-items:center; justify-content:center; padding:30px 16px; }
+    #lookupScreen.active { display:flex; }
+    .lookup-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:48px 40px; max-width:500px; width:100%; text-align:center; box-shadow:var(--card-shadow), 0 0 0 1px rgba(0,212,255,0.08); animation:slideUp 0.5s ease; }
+    @keyframes slideUp { from{opacity:0;transform:translateY(20px);} to{opacity:1;transform:translateY(0);} }
+    .lookup-icon { width:72px; height:72px; background:linear-gradient(135deg,rgba(0,212,255,0.15),rgba(124,58,237,0.15)); border:1px solid rgba(0,212,255,0.25); border-radius:20px; display:flex; align-items:center; justify-content:center; font-size:2rem; margin:0 auto 20px; }
+    .lookup-card h1 { font-size:1.6rem; font-weight:800; color:white; margin-bottom:8px; }
+    .lookup-card h1 span { color:var(--accent); }
+    .lookup-card .sub { color:var(--muted); font-size:0.87rem; margin-bottom:28px; line-height:1.6; }
+
+    .api-box { background:rgba(124,58,237,0.08); border:1px solid rgba(124,58,237,0.25); border-radius:10px; padding:14px 16px; margin-bottom:16px; text-align:left; }
+    .api-box .api-label { font-size:0.72rem; text-transform:uppercase; letter-spacing:1px; color:var(--accent2); margin-bottom:8px; font-weight:700; font-family:'JetBrains Mono',monospace; }
+    .api-box input { width:100%; background:transparent; border:none; border-bottom:1px solid rgba(124,58,237,0.3); color:var(--text); font-family:'JetBrains Mono',monospace; font-size:0.85rem; outline:none; padding:4px 0; }
+    .api-box input::placeholder { color:var(--muted); }
+    .api-box .api-hint { font-size:0.7rem; color:var(--muted); margin-top:8px; }
+
+    .input-group { margin-bottom:16px; text-align:left; }
+    .input-group label { display:block; font-size:0.78rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:8px; }
+    .input-group input { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:13px 16px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:0.9rem; outline:none; transition:border-color 0.2s; }
+    .input-group input::placeholder { color:var(--muted); font-family:'Space Grotesk',sans-serif; font-size:0.87rem; }
+    .input-group input:focus { border-color:var(--accent); }
+    .input-group .hint { font-size:0.72rem; color:var(--muted); margin-top:6px; font-family:'JetBrains Mono',monospace; }
+
+    .btn-primary { width:100%; background:linear-gradient(135deg,var(--accent),#0099cc); color:#0a0e1a; border:none; border-radius:12px; padding:15px; font-size:1rem; font-weight:800; font-family:'Space Grotesk',sans-serif; cursor:pointer; transition:all 0.2s; letter-spacing:0.5px; margin-bottom:12px; }
+    .btn-primary:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,212,255,0.3); }
+    .divider { display:flex; align-items:center; gap:12px; margin:16px 0; }
+    .divider hr { flex:1; border:none; border-top:1px solid var(--border); }
+    .divider span { color:var(--muted); font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; }
+
+    .error-box { background:rgba(255,71,87,0.1); border:1px solid rgba(255,71,87,0.3); color:var(--red); border-radius:10px; padding:12px 16px; margin-bottom:14px; font-size:0.87rem; display:none; text-align:left; }
+    .error-box.show { display:block; }
+
+    /* RESULT */
+    #resultScreen { padding:30px 16px; }
+    .result-container { max-width:900px; margin:auto; }
+    .top-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:10px; }
+    .btn-back { background:var(--surface2); color:var(--muted); border:1px solid var(--border); border-radius:10px; padding:9px 18px; font-size:0.85rem; font-weight:600; cursor:pointer; font-family:'Space Grotesk',sans-serif; transition:all 0.18s; }
+    .btn-back:hover { border-color:var(--accent); color:var(--accent); }
+    .conn-bar { display:flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:0.72rem; padding:7px 14px; border-radius:8px; }
+    .conn-bar.live { background:rgba(0,229,160,0.08); border:1px solid rgba(0,229,160,0.25); color:var(--green); }
+    .conn-dot { width:7px; height:7px; border-radius:50%; background:currentColor; animation:blink 1.5s infinite; }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+    .header-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:26px 30px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; box-shadow:var(--card-shadow); position:relative; overflow:hidden; }
+    .header-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,var(--accent),var(--accent2)); }
+    .header-info h1 { font-size:1.4rem; font-weight:800; color:white; }
+    .header-info p { font-size:0.82rem; color:var(--muted); margin-top:5px; font-family:'JetBrains Mono',monospace; word-break:break-all; }
+    .header-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .hchip { display:inline-flex; align-items:center; gap:5px; background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:4px 12px; font-size:0.75rem; color:var(--muted); font-family:'JetBrains Mono',monospace; }
+    .hchip span { color:var(--text); }
+
+    .score-badge { background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.25); border-radius:12px; padding:16px 24px; text-align:center; min-width:120px; }
+    .score-badge .big { font-size:2.2rem; font-weight:800; color:var(--accent); font-family:'JetBrains Mono',monospace; line-height:1; }
+    .score-badge .slbl { font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:6px; }
+
+    .summary-row { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:24px; }
+    .sum-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,0.2); }
+    .sum-card.sa { border-top:3px solid var(--accent); }
+    .sum-card.sc { border-top:3px solid var(--green); }
+    .sum-card.ss { border-top:3px solid var(--yellow); }
+    .sum-card .num { font-size:1.8rem; font-weight:800; font-family:'JetBrains Mono',monospace; }
+    .sum-card.sa .num { color:var(--accent); }
+    .sum-card.sc .num { color:var(--green); }
+    .sum-card.ss .num { color:var(--yellow); }
+    .sum-card .stxt { font-size:0.78rem; color:var(--muted); margin-top:4px; text-transform:uppercase; letter-spacing:0.5px; }
+
+    .section-title { font-size:0.74rem; text-transform:uppercase; letter-spacing:2px; color:var(--muted); font-family:'JetBrains Mono',monospace; font-weight:700; margin-bottom:14px; }
+
+    .acard { background:var(--surface); border:1px solid var(--border); border-radius:14px; margin-bottom:14px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,0.2); border-left:4px solid var(--border); transition:transform 0.15s; }
+    .acard:hover { transform:translateY(-2px); }
+    .acard.high { border-left-color:var(--green); }
+    .acard.mid  { border-left-color:var(--yellow); }
+    .acard.low  { border-left-color:var(--red); }
+
+    .acard-header { display:flex; justify-content:space-between; align-items:flex-start; padding:16px 20px 10px; gap:12px; }
+    .acard-num { font-family:'JetBrains Mono',monospace; font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:5px; }
+    .acard-qid { font-size:0.78rem; color:#94a3b8; font-family:'JetBrains Mono',monospace; word-break:break-all; }
+    .score-chip { display:inline-flex; align-items:center; gap:5px; padding:6px 14px; border-radius:20px; font-size:0.85rem; font-weight:700; font-family:'JetBrains Mono',monospace; white-space:nowrap; }
+    .score-chip.high { background:rgba(0,229,160,0.12); color:var(--green); border:1px solid rgba(0,229,160,0.3); }
+    .score-chip.mid  { background:rgba(255,211,42,0.08); color:var(--yellow); border:1px solid rgba(255,211,42,0.2); }
+    .score-chip.low  { background:rgba(255,71,87,0.12); color:var(--red); border:1px solid rgba(255,71,87,0.3); }
+
+    .acard-body { padding:0 20px 18px; display:flex; flex-direction:column; gap:12px; }
+    .answer-box { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+    .box-label { font-size:0.7rem; font-family:'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:8px; font-weight:700; }
+    .box-text { font-size:0.92rem; color:var(--text); line-height:1.6; }
+
+    .ai-feedback-box { background:rgba(124,58,237,0.06); border:1px solid rgba(124,58,237,0.2); border-radius:10px; padding:14px 16px; }
+    .ai-feedback-box .box-label { color:var(--accent2); }
+    .ai-score-bar-wrap { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+    .ai-score-bar { flex:1; height:5px; background:var(--border); border-radius:5px; overflow:hidden; }
+    .ai-score-fill { height:100%; border-radius:5px; background:linear-gradient(90deg,var(--accent2),var(--accent)); transition:width 0.6s ease; }
+    .ai-score-pct { font-size:0.78rem; color:var(--accent2); font-family:'JetBrains Mono',monospace; font-weight:700; }
+    .ai-feedback-text { font-size:0.87rem; color:#c4b5fd; line-height:1.6; }
+
+    .empty-state { text-align:center; padding:60px 20px; color:var(--muted); }
+    .empty-state .es-icon { font-size:3rem; margin-bottom:16px; }
+    .empty-state h3 { color:var(--text); font-size:1.1rem; margin-bottom:8px; }
+    .footer { text-align:center; margin-top:32px; padding:20px; color:var(--muted); font-size:0.78rem; font-family:'JetBrains Mono',monospace; }
+
+    @media(max-width:600px){
+      .summary-row{grid-template-columns:1fr 1fr;}
+      .header-card{flex-direction:column;}
+      .lookup-card{padding:32px 20px;}
+      .top-row{flex-direction:column; align-items:flex-start;}
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loadingScreen" class="screen">
+  <div class="loader-ring"></div>
+  <div class="loader-text">Fetching Results</div>
+  <div class="loader-sub" id="loaderSub">Connecting to LIFECYCLE backend…</div>
+</div>
+
+<!-- LOOKUP -->
+<div id="lookupScreen" class="screen active">
+  <div class="lookup-card">
+    <div class="lookup-icon">📊</div>
+    <h1>Result <span>Review</span></h1>
+    <p class="sub">Enter the Session ID returned by the LIFECYCLE backend to load candidate evaluation results live.</p>
+
+    <div class="api-box">
+      <div class="api-label">⚙ LIFECYCLE Backend URL</div>
+      <input type="text" id="apiBaseUrl" value="http://localhost:8001" placeholder="http://localhost:8001" />
+      <div class="api-hint">Run the backend first: python main.py inside the LIFECYCLE folder</div>
+    </div>
+
+    <div class="input-group">
+      <label>Session ID</label>
+      <input type="text" id="sessionIdInput" placeholder="Paste session UUID e.g. a1b2c3d4-e5f6-…" />
+      <div class="hint">Get from: POST /api/sessions/start → sessionId field</div>
+    </div>
+
+    <div class="error-box" id="lookupError"></div>
+    <button class="btn-primary" onclick="fetchFromBackend()">Load Results →</button>
+
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="resultScreen" class="screen">
+  <div class="result-container">
+    <div class="top-row">
+      <button class="btn-back" onclick="goBack()">← Back</button>
+      <div class="conn-bar" id="connBar">
+        <div class="conn-dot"></div>
+        <span id="connLabel">LIVE</span>
+      </div>
+    </div>
+
+    <div class="header-card">
+      <div class="header-info">
+        <h1 id="rCandidateId">Candidate</h1>
+        <p id="rSessionId">Session ID</p>
+        <div class="header-chips">
+          <div class="hchip">Status: <span id="rStatus">—</span></div>
+          <div class="hchip">Questions: <span id="rAttempted">—</span></div>
+        </div>
+      </div>
+      <div class="score-badge">
+        <div class="big" id="rFinalScore">—</div>
+        <div class="slbl">Final Score</div>
+      </div>
+    </div>
+
+    <div class="summary-row">
+      <div class="sum-card sa"><div class="num" id="sumAttempted">—</div><div class="stxt">Attempted</div></div>
+      <div class="sum-card sc"><div class="num" id="sumAvgScore">—</div><div class="stxt">Avg AI Score</div></div>
+      <div class="sum-card ss"><div class="num" id="sumStatus">—</div><div class="stxt">Session Status</div></div>
+    </div>
+
+    <div class="section-title">📝 Answer Review — Candidate Answers + AI Feedback</div>
+    <div id="reviewContainer"></div>
+
+    <div class="footer">AI Interview System · LIFECYCLE Backend · Result Review Interface · Pearl Mahajan</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  LIFECYCLE BACKEND INTEGRATION
+//
+//  This frontend connects to the LIFECYCLE FastAPI backend
+//  which runs on port 8001 (see LIFECYCLE/main.py)
+//
+//  Endpoints used (defined in LIFECYCLE/main.py):
+//    GET /api/sessions/{session_id}/results  → session summary
+//    GET /api/sessions/{session_id}/answers  → all answers + AI feedback
+//
+//  Response shapes (from LIFECYCLE/models.py):
+//
+//  /results returns:
+//  { sessionId, candidateId, status, finalScore, questionsAttempted }
+//
+//  /answers returns:
+//  { sessionId, candidateId, answers: [ { questionId, text, score, feedback } ] }
+//
+//  Scores are 0–10 (from evaluation_system.py evaluate_answer())
+//  Difficulty adjusts dynamically via adjust_difficulty()
+// ═══════════════════════════════════════════════════════
+
+let API_BASE = 'http://localhost:8001';
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goBack() { showScreen('lookupScreen'); }
+
+// ── FETCH FROM REAL LIFECYCLE BACKEND ──
+async function fetchFromBackend() {
+  const sessionId = document.getElementById('sessionIdInput').value.trim();
+  const errBox    = document.getElementById('lookupError');
+  API_BASE        = document.getElementById('apiBaseUrl').value.trim().replace(/\/$/, '');
+  errBox.classList.remove('show');
+
+  if (!sessionId) {
+    errBox.textContent = '⚠️ Please enter a Session ID.';
+    errBox.classList.add('show');
+    return;
+  }
+
+  document.getElementById('loaderSub').textContent = `Connecting to ${API_BASE}…`;
+  showScreen('loadingScreen');
+
+  try {
+    // Both endpoints run in parallel for speed
+    const [r1, r2] = await Promise.all([
+      fetch(`${API_BASE}/api/sessions/${sessionId}/results`),
+      fetch(`${API_BASE}/api/sessions/${sessionId}/answers`)
+    ]);
+
+    if (!r1.ok) { const e = await r1.json().catch(()=>({})); throw new Error(e.detail || `HTTP ${r1.status} on /results`); }
+    if (!r2.ok) { const e = await r2.json().catch(()=>({})); throw new Error(e.detail || `HTTP ${r2.status} on /answers`); }
+
+    const resultsData = await r1.json();
+    const answersData = await r2.json();
+
+    renderResults(resultsData, answersData.answers || []);
+
+  } catch (err) {
+    showScreen('lookupScreen');
+    errBox.textContent = `❌ ${err.message}. Make sure python main.py is running in the LIFECYCLE folder and the Session ID is valid.`;
+    errBox.classList.add('show');
+  }
+}
+
+
+
+// ── RENDER — maps LIFECYCLE field names directly ──
+function renderResults(results, answers) {
+  const connBar = document.getElementById('connBar');
+  connBar.className = 'conn-bar live';
+  document.getElementById('connLabel').textContent = `LIVE — ${API_BASE}`;
+
+  // Map LIFECYCLE field names: sessionId, candidateId, finalScore, status, questionsAttempted
+  document.getElementById('rCandidateId').textContent = `Candidate ID: ${results.candidateId}`;
+  document.getElementById('rSessionId').textContent   = `Session: ${results.sessionId}`;
+  document.getElementById('rFinalScore').textContent  = typeof results.finalScore === 'number' ? results.finalScore.toFixed(2) : '—';
+  document.getElementById('rStatus').textContent      = (results.status || '—').toUpperCase();
+  document.getElementById('rAttempted').textContent   = results.questionsAttempted ?? answers.length;
+
+  const attempted = results.questionsAttempted ?? answers.length;
+  const avgScore  = answers.length > 0
+    ? (answers.reduce((s, a) => s + (a.score || 0), 0) / answers.length).toFixed(1)
+    : '—';
+
+  document.getElementById('sumAttempted').textContent = attempted;
+  document.getElementById('sumAvgScore').textContent  = avgScore;
+  document.getElementById('sumStatus').textContent    = (results.status ?? '—').toUpperCase();
+
+  renderAnswers(answers);
+  showScreen('resultScreen');
+  window.scrollTo({ top: 0 });
+}
+
+// ── RENDER ANSWER CARDS
+//  Uses LIFECYCLE /answers fields: questionId, text, score, feedback
+//  score is 0–10 from evaluation_system.py
+function renderAnswers(answers) {
+  const container = document.getElementById('reviewContainer');
+  container.innerHTML = '';
+
+  if (!answers || answers.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="es-icon">📭</div><h3>No answers found</h3><p>This session has no recorded answers yet.</p></div>`;
+    return;
+  }
+
+  answers.forEach((ans, idx) => {
+    const score    = typeof ans.score === 'number' ? ans.score : 0;
+    const scorePct = Math.min(Math.round((score / 10) * 100), 100);
+    const tier     = score >= 7.5 ? 'high' : score >= 5.0 ? 'mid' : 'low';
+    const icon     = score >= 7.5 ? '✅' : score >= 5.0 ? '⚠️' : '❌';
+
+    const card = document.createElement('div');
+    card.className = `acard ${tier}`;
+    card.innerHTML = `
+      <div class="acard-header">
+        <div>
+          <div class="acard-num">Answer ${idx + 1} of ${answers.length}</div>
+          <div class="acard-qid">Question ID: ${ans.questionId}</div>
+        </div>
+        <div class="score-chip ${tier}">${icon} ${score.toFixed(2)} / 10</div>
+      </div>
+      <div class="acard-body">
+        <div class="answer-box">
+          <div class="box-label">Candidate's Answer</div>
+          <div class="box-text">${ans.text || '<em style="color:var(--muted)">No answer recorded</em>'}</div>
+        </div>
+        ${ans.feedback ? `
+        <div class="ai-feedback-box">
+          <div class="box-label">🤖 AI Evaluation Feedback</div>
+          <div class="ai-score-bar-wrap">
+            <div class="ai-score-bar"><div class="ai-score-fill" style="width:${scorePct}%"></div></div>
+            <span class="ai-score-pct">${scorePct}%</span>
+          </div>
+          <div class="ai-feedback-text">${ans.feedback}</div>
+        </div>` : ''}
+      </div>`;
+    container.appendChild(card);
+  });
+}
+</script>
+</body>
+</html>
